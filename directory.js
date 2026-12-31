@@ -761,6 +761,13 @@ function listing(y,work=false,memorial=false){
  };
  turn(s,refresh);draw()
 }
+function memorialSource(person){
+ if(!person.deceased)return '';
+ const url=publicLink(person.memorial);
+ const citation=url?external(url,(person.memorialLabel||'View source')+' ↗','memorial-source'):esc(person.memorialLabel);
+ if(!citation)return '';
+ return '<div class="memorial-citation"><span>Memorial source</span> '+citation+'</div>';
+}
 function profile(d){
  let list=selection.includes(d)?selection:[...data].sort(abc);
  const at=list.indexOf(d),prev=list[at-1],next=list[at+1];
@@ -783,7 +790,7 @@ function profile(d){
  const pic=d.photoPage?'<a class="photolink" href="'+esc(publicLink(d.photoPage))+'" title="Portrait source" aria-label="Portrait source" target="_blank" rel="noopener noreferrer">'+portrait(d,true)+'</a>':portrait(d,true);
  const more=d.decade?cohort(d.decade).filter(a=>a!==d).sort((a,b)=>Number(!!b.photo)-Number(!!a.photo)||abc(a,b)).slice(0,3):[];
  $('main').innerHTML='<div class="frame content bio"><div class="crumb"><a href="#'+esc(sourceRoute)+'" id="return">'+(sourceRoute==='graduates'&&!directoryState.q&&!directoryState.field&&!directoryState.sector&&!directoryState.kind&&!directoryState.advisor?'All graduates':sourceRoute.startsWith('in-memoriam')?'In memoriam':sourceRoute==='international'?'International alumni':'Back to results')+'</a><div>'+(prev?'<a href="'+path(prev)+'">Previous</a>':'')+(next?'<a href="'+path(next)+'">Next</a>':'')+'</div></div>'+
- '<div class="identity">'+pic+'<div><div class="overline">'+(d.deceased?'PhD in Economics · '+external(d.memorial,'In memoriam','memorial-source'):join(['PhD in Economics',d.retired?'Retired':'']))+'</div><h1>'+esc(graduateName(d))+'</h1>'+recordName(d)+affiliation(d,true)+(links?'<div class="links">'+links+'</div>':'')+'</div></div>'+
+ '<div class="identity">'+pic+'<div><div class="overline">'+(d.deceased?'PhD in Economics · In memoriam':join(['PhD in Economics',d.retired?'Retired':'']))+'</div><h1>'+esc(graduateName(d))+'</h1>'+recordName(d)+affiliation(d,true)+memorialSource(d)+(links?'<div class="links">'+links+'</div>':'')+'</div></div>'+
  '<div class="profilegrid"><div class="story">'+thesis+journey+(d.career.length?'<section><h2>Career history</h2>'+timeline(d)+'</section>':'')+'</div><aside><h2>Academic profile</h2><dl>'+facts.filter(f=>f[1]).map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>'+(d.decade?'<a class="full" href="#decade/'+d.decade+'">Browse '+period(d.decade)+' alumni </a>':'')+'</aside></div>'+
  sources(d)+(more.length?'<section class="related"><h2>'+(d.decade===2020?'More recent alumni':'More alumni from the '+period(d.decade))+'</h2><div class="tiles">'+more.map(a=>'<a href="'+path(a)+'">'+portrait(a)+'<span>'+esc(graduateName(a))+'</span></a>').join('')+'</div></section>':'')+'</div>';
 }
@@ -974,7 +981,7 @@ function facultyProfile(r,s){
  const atSchool=rank&&!(r.serving&&r.current)?(r.serving?'':'DSE appointment · ')+esc(rank):'';
  const currentRole=r.serving?rank:r.currentRole;
  const appointment=r.current?'<p class="fr-current"><span class="fr-kicker">Current affiliation</span>'+(currentRole?esc(currentRole)+'<br>':'')+institution+placeLine(r)+'</p>':'';
- const memorial=r.deceased?' · '+external(r.memorial,'In memoriam ↗','memorial-source'):'';
+ const memorial=r.deceased?' · In memoriam':'';
  const cv=r.cv&&r.cvUntil&&r.cvUntil>=new Date().toISOString().slice(0,10)?external(r.cv,'Curriculum vitae ↗','fr-website'):'';
  const advisees=r.showAdvisees&&dseFaculty.has(r.advisor)?data.filter(d=>advisors(d).includes(r.advisor)):[];
  const supervision=advisees.length?'<section><h2>Doctoral supervision</h2><a class="record-link" href="#advisor/'+encodeURIComponent(r.advisor)+'">View '+advisees.length+' doctoral alumni →</a></section>':'';
@@ -994,7 +1001,7 @@ function facultyProfile(r,s){
  $('main').innerHTML=`<div class="frame content fr-profile"><div class="crumb"><a href="${esc(facultyUrl(s))}">← Faculty chronology</a>
  <div>${i>=0?navigate(group[i-1],'Previous')+navigate(group[i+1],'Next'):''}</div></div>
  <div class="fr-person">${facultyPortrait(r,alum,true)}<div><div class="fr-kicker">Regular faculty · Department of Economics${memorial}</div><h1>${esc(facultyName(r))}</h1>
- ${atSchool?'<p>'+atSchool+'</p>':''}${appointment}<div class="fr-contacts">${workEmail(r.email,r.office)}${r.professional?external(r.professional,'Professional profile ↗','fr-website'):''}${website}${cv}</div></div>${facultyService(r)}</div>
+ ${atSchool?'<p>'+atSchool+'</p>':''}${appointment}${memorialSource(r)}<div class="fr-contacts">${workEmail(r.email,r.office)}${r.professional?external(r.professional,'Professional profile ↗','fr-website'):''}${website}${cv}</div></div>${facultyService(r)}</div>
  <div class="fr-columns"><div><section><h2>Regular service at DSE</h2>${posts(service)}</section>${account}${career}${affiliations}${supervision}${records}</div>
  ${areas||training||note||ceremony?'<aside>'+areas+training+note+ceremony+'</aside>':''}</div></div>`
 }
@@ -1003,7 +1010,7 @@ function facultyProfile(r,s){
 function awardReference(label,url,i){
  return ((i===0&&departmentPDF(url))||(i===1&&universityPDF(url)))?external(url,label+' ↗'):esc(label);
 }
-const mphilMemorial=p=>p.deceased?'<p>'+external(p.memorial,'In memoriam ↗','record-link')+'</p>':'';
+const mphilMemorial=p=>p.deceased?'<div class="fr-kicker">In memoriam</div>'+memorialSource(p):'';
 function mphilPage(query=''){
  const memorial=new URLSearchParams(query).get('status')==='in-memoriam'&&!new URLSearchParams(query).get('alum');
  const students=mphilRecords;
