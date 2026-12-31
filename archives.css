@@ -1,0 +1,5 @@
+/* Show the date in the link title and keep the original beside full citations. */
+.archived-source:not(.photolink):after{content:" · Archived";font-size:.86em;font-weight:500}
+.original-source{font-size:.9em;color:inherit;text-decoration:underline;text-underline-offset:.16em}
+:is(.references,.mp-source,.memorial-citation,.portrait-credits) .original-source{margin-left:.5em}
+.post small:has(.archived-source){flex-wrap:wrap}

@@ -1,0 +1,126 @@
+name: DSE source links
+run-name: DSE source links · ${{ github.event_name == 'schedule' && '30-day calendar' || inputs.mode }}
+on:
+  schedule:
+    # 10 a.m. India time. The gate catches a missed day without drifting across months.
+    - cron: '30 4 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check only, or publish if the next 30-day check is due
+        type: choice
+        options: [check, apply]
+        default: check
+        required: true
+
+permissions:
+  contents: read
+concurrency:
+  group: dse-source-links
+  cancel-in-progress: false
+
+jobs:
+  calendar:
+    if: github.repository == 'dse-alumni-project/dse-alumni-project.github.io' && github.ref == 'refs/heads/main' && vars.DSE_PAUSE == '' && vars.DSE_LINKS_PAUSE == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    outputs:
+      due: ${{ steps.clock.outputs.due }}
+      repair: ${{ steps.clock.outputs.repair }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: clock
+        run: |
+          python3 -B .github/links/check.py due
+          if [[ "$GITHUB_EVENT_NAME" = schedule ]] && [[ "$(git log -1 --format=%s)" = "Refresh DSE source archives" ]]; then
+            python3 -B .github/links/deploy.py pending
+          fi
+
+  check:
+    needs: calendar
+    if: needs.calendar.outputs.due == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test source checks and browser behaviour
+        run: |
+          python3 -B -m unittest discover -s .github/links
+          node --test .github/links/test-ui.cjs
+      - name: Read the public directory and check its sources
+        run: |
+          python3 -B .github/links/deploy.py register
+          python3 -Bu .github/links/check.py scan
+      - name: Keep the results for 30 days
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: source-check
+          path: out/sources.json
+          retention-days: 30
+          if-no-files-found: error
+
+  publish:
+    needs: [calendar, check]
+    if: >-
+      needs.calendar.outputs.due == 'true' &&
+      (github.event_name == 'schedule' || inputs.mode == 'apply') &&
+      github.ref == 'refs/heads/main' && vars.DSE_PAUSE == '' && vars.DSE_LINKS_PAUSE == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: source-check
+          path: out
+      - name: Rebuild the index from checked targets and the current public register
+        run: |
+          python3 -B .github/links/deploy.py register
+          python3 -B .github/links/check.py publish
+          git add -- .github/links/last-run.json source-archives.json
+          git diff --cached --check
+          test "$(git diff --cached --name-only)" = "$(printf '%s\n' .github/links/last-run.json source-archives.json)"
+      - name: Commit just the index and the 30-day receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh DSE source archives"
+          git -c credential.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' push origin HEAD:main
+
+  pages:
+    needs: [calendar, publish]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && vars.DSE_PAUSE == '' && vars.DSE_LINKS_PAUSE == '' &&
+      (needs.publish.result == 'success' ||
+       (needs.calendar.outputs.repair == 'true' && needs.calendar.outputs.due != 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Request a Pages build for the source archive index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git log -1 --format=%s)" = "Refresh DSE source archives"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+      - name: Compare the public file with the committed index
+        run: python3 -B .github/links/deploy.py verify

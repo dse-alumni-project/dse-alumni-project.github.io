@@ -911,7 +911,7 @@ function facultyIntro(){
  </details>
  <details class="fr-method"><summary>How to read the faculty records</summary>
  <div><div><h2>Years of service</h2><p>Each person appears once, in order of their earliest documented service at DSE. A decade includes everyone whose recorded service overlaps it. The first decade includes 1949. A dash means that the year of appointment or the final year of service is uncertain.</p></div>
- <div><h2>Historical records</h2><p>A single year can mark an appearance in a staff record. Career histories include research, public service and professional appointments. Dates for a headship or directorship cover that office alone. “Serving” identifies faculty on the current DSE or University of Delhi directory.</p><p><a href="https://naveenkumar-dse.github.io/dse-doctoral-alumni/portraits/faculty/credits.html" target="_blank" rel="noopener noreferrer">Photograph credits</a></p></div></div></details>`
+ <div><h2>Historical records</h2><p>A single year can mark an appearance in a staff record. Career histories include research, public service and professional appointments. Dates for a headship or directorship cover that office alone. “Serving” identifies faculty on the current DSE or University of Delhi directory.</p><p><a href="/portraits/faculty/credits.html" target="_blank" rel="noopener noreferrer">Photograph credits</a></p></div></div></details>`
 }
 const facultyDegree=r=>r.phd?join([r.phd.institution||r.phd.degree,r.phd.year]):'';
 const facultyAlum=r=>r.alumnus&&data.find(a=>a.id===r.alumnus);
