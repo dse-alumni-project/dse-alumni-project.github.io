@@ -48,6 +48,21 @@ function extract(rows, key) {
   }
   return value;
 }
+// A notice is optional. Never treat it as a graduate record.
+function noticeList(lines) {
+  const rows = lines.filter(line => line.startsWith('const vivaNotices='));
+  if (rows.length !== 1 || !rows[0].endsWith(';')) return [];
+  try {
+    const items = JSON.parse(rows[0].slice('const vivaNotices='.length, -1), normalise);
+    return Array.isArray(items) && items.length <= maxRecords ? items : [];
+  } catch { return []; }
+}
+function departmentPDF(url) {
+  return typeof url === 'string' && /^https?:\/\/econdse\.org\/wp-content\/uploads\/(?:\d{4}\/\d{2}\/)?[a-z0-9][\w.()%-]*\.pdf$/i.test(url);
+}
+function universityPDF(url) {
+  return typeof url === 'string' && /^https:\/\/duls\.du\.ac\.in\/(?:duls\/sites\/default\/files|oldcrl\/Doc\.Bib)\/[\w.()&%/-]+\.pdf(?:#page=[1-9]\d*)?$/i.test(url) && !url.includes('..');
+}
 async function loadRecords() {
   const response = await fetch(source, {
     redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
@@ -72,7 +87,8 @@ async function loadRecords() {
   const records = {
     data: extract(lines, 'data'),
     register: extract(lines, 'register'),
-    students: extract(lines, 'students')
+    students: extract(lines, 'students'),
+    notices: noticeList(lines)
   };
   const update = text.match(/Last updated <time datetime="(\d{4}-\d{2}-\d{2})">/);
   if (update && Number.isFinite(Date.parse(update[1]))) {
@@ -94,12 +110,14 @@ async function startDirectory() {
     const fallback = document.getElementById('recovery');
     main.replaceChildren(fallback.content.cloneNode(true));
     main.removeAttribute('aria-busy');
-    const route = location.hash;
-    if (/^#[\w-]+(?:\/[\w-]+)?$/.test(route)) main.querySelector('a').href = source + route;
+    main.querySelector('a').addEventListener('click', event => {
+      event.preventDefault();
+      location.reload();
+    });
   }
 }
 startDirectory();
-function initialise({data, register, students: mphilRecords}) {
+function initialise({data, register, students: mphilRecords, notices}) {
 document.addEventListener('error', e => {
   const image = e.target;
   if (!(image instanceof HTMLImageElement)) return;
@@ -670,6 +688,17 @@ document.addEventListener('click',event=>{
  preferCompact = option.id==='Compact';
  showLayout();
 });
+function vivaSection(degree){
+ const items=notices.filter(n=>n?.degree===degree && departmentPDF(n.dse_url) &&
+  typeof n.name==='string' && n.name.trim() && typeof n.thesis==='string' && n.thesis.trim() &&
+  typeof n.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(n.date) && Number.isFinite(Date.parse(n.date)) &&
+  new Date(n.date).toISOString().slice(0,10)===n.date);
+ if(!items.length)return '';
+ const heading=(degree==='phd'?'PhD':'MPhil')+' viva notices';
+ return '<section class="original-roll" aria-label="'+heading+'"><h2>'+heading+'</h2>'+
+ items.map(n=>'<p><strong>'+esc(n.name)+'</strong> · Scheduled for '+esc(new Date(n.date).toLocaleDateString('en-IN',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}))+'<br>'+esc(n.thesis)+'<br>'+external(n.dse_url,'Department notice ↗','record-link')+'</p>').join('')+
+ '<small>A viva notice announces an examination. Only confirmed degrees count towards the alumni total.</small></section>';
+}
 function listing(y,work=false,memorial=false){
  const s=work?careerState:directoryState;
  const showBatches=y===2020&&!memorial;
@@ -681,7 +710,7 @@ function listing(y,work=false,memorial=false){
  $('main').innerHTML=(work||memorial?'':home(y,s.batch,base.length))+'<div class="frame content '+(work?'':memorial?'memorial':'directory')+'">'+intro+(work?'<div class="eyebrow">Doctoral alumni</div><h1>Career histories</h1><p class="coverage">Explore documented appointments, affiliations and project roles for '+group.length+' of the '+base.length+(base.length===1?' graduate':' graduates')+cohortText+'. <a href="'+('#'+esc(selectedRoute({...listState(),batch:s.batch},y)))+'">View all graduates</a></p>':'')+
  search(s,work?'Name, role or institution':'Name, thesis or institution',true,!memorial)+
  '<div id="filters" '+(s.extra?'':'hidden')+'>'+facet('advisor','DSE thesis advisor')+facet('sector','Sector')+facet('kind','Profile features')+'<button class="text" id="reset">Clear filters</button></div>'+
- '<div class="decadelinks" id="periodLinks">'+periodLinks(y,s,work,memorial)+'</div>'+(showBatches?batchControl(s):'')+'<div id="scope" class="filter-scope"></div>'+
+ '<div class="decadelinks" id="periodLinks">'+periodLinks(y,s,work,memorial)+'</div>'+(showBatches?batchControl(s):'')+(showBatches&&!work&&!s.batch?vivaSection('phd'):'')+'<div id="scope" class="filter-scope"></div>'+
  '<div id="controls"><div id="total" role="status"></div><div class="tools">'+facet('field','Broad field of economics')+picker('order','Sort alumni',work?[['az','Name A–Z'],['recent','Newest first'],['old','Earliest first']]:[['featured','Sort by'],['portraits','Portraits first'],['az','Name A–Z'],['recent','Newest first'],['old','Earliest first']],s)+ (work?'':viewPicker(true))+'</div></div><div id="results"></div></div>';
  const draw=()=>{
   const ds=group.filter(makePredicate(s));
@@ -947,16 +976,23 @@ function facultyProfile(r,s){
  const pre=r.career.filter(earlier),later=r.career.filter(p=>!earlier(p));
  const career=r.career.length?'<section><h2>Career history</h2>'+posts(later)+(pre.length?'<details class="fr-early"'+(later.length?'':' open')+'><summary>Before the doctorate</summary>'+posts(pre)+'</details>':'')+'</section>':'';
 
+ const council = r.serving && Array.isArray(r.council) ? r.council.filter(ref =>
+  Array.isArray(ref) && typeof ref[0]==='string' && /^https:\/\/www\.du\.ac\.in\/uploads\/[\w().%/-]+\.pdf#page=[1-9]\d*$/.test(ref[1])
+ ).map(([label,url])=>external(url,label+' ↗')).join('') : '';
+ const records = council ? '<section><h2>Sources</h2><div class="fr-evidence">'+council+'</div></section>' : '';
  const affiliations=r.memberships.length?'<section><h2>Professional affiliation</h2>'+posts(r.memberships)+'</section>':'';
  $('main').innerHTML=`<div class="frame content fr-profile"><div class="crumb"><a href="${esc(facultyUrl(s))}">← Faculty chronology</a>
  <div>${i>=0?navigate(group[i-1],'Previous')+navigate(group[i+1],'Next'):''}</div></div>
  <div class="fr-person">${facultyPortrait(r,alum,true)}<div><div class="fr-kicker">Regular faculty · Department of Economics</div><h1>${esc(facultyName(r))}</h1>
  ${atSchool?'<p>'+atSchool+'</p>':''}${appointment}<div class="fr-contacts">${workEmail(r.email,r.office)}${r.professional?external(r.professional,'Professional profile ↗','fr-website'):''}${website}</div></div>${facultyService(r)}</div>
- <div class="fr-columns"><div><section><h2>Regular service at DSE</h2>${posts(service)}</section>${account}${career}${affiliations}</div>
+ <div class="fr-columns"><div><section><h2>Regular service at DSE</h2>${posts(service)}</section>${account}${career}${affiliations}${records}</div>
  ${areas||training||note||ceremony?'<aside>'+areas+training+note+ceremony+'</aside>':''}</div></div>`
 }
 
 /* MPhil:start */
+function awardReference(label,url,i){
+ return ((i===0&&departmentPDF(url))||(i===1&&universityPDF(url)))?external(url,label+' ↗'):esc(label);
+}
 function mphilPage(query=''){
  const students=mphilRecords;
  const el=$;
@@ -968,6 +1004,7 @@ function mphilPage(query=''){
   <p>The Delhi School of Economics introduced the MPhil in Economics in 1976. This directory traces the research and careers of its graduates, many of whom have taught in the colleges of the University of Delhi.</p></div>
   <figure><img src="${esc(hero.src)}" alt="Ratan Tata Library at the Delhi School of Economics" data-fallback="figure"><figcaption>Reading room · Ratan Tata Library</figcaption></figure>
  </div>
+ ${vivaSection('mphil')}
  <details class="fr-method"><summary>About the programme and records</summary>
  <div><div><h2>The MPhil programme</h2><p>The final intake was in 2021–22. The University of Delhi discontinued the programme from 2022–23. Students already enrolled continued to complete their degrees.</p><p>K. L. Krishna’s account of the department records the start of the programme. The Academic Council proceedings and the University’s annual reports document its final years.</p></div>
  <div><h2>Dates and affiliations</h2><p>Each card distinguishes the MPhil award year from dates of study, supervision or submission. The PhD entry identifies the institution that awarded the degree.</p><p>The supervisor filter lists DSE faculty. Profiles also credit documented co-supervisors. The college filter includes former and retired teachers. Where available, the expanded profile gives a public work email or a professional profile. Select an institution’s name to visit its website where a link is available.</p></div></div>
@@ -1051,7 +1088,7 @@ options('college',students.flatMap(p=>p.colleges));
   const institution=institutionUrl?'<a href="'+esc(publicLink(institutionUrl))+'" target="_blank" rel="noopener noreferrer">'+esc(p.current)+' ↗</a>':esc(p.current);
   const affiliation=p.current?'<p class="mp-appointment"><span class="fr-kicker">Current affiliation</span>'+(p.role?esc(p.role)+'<br>':'')+institution+placeLine(p)+'</p>':'';
   const summary=academic('PhD',p.doctorate?'<p>'+esc(p.doctorate)+'</p>':'')+academic(p.title?'MPhil dissertation':'MPhil supervision',thesis)+academic('Research area',p.area?'<p>'+esc(p.area)+'</p>':'');
-  const refs=[...new Set(p.sources)].map(n=>'<li>'+esc(n)+'</li>').join('');
+  const refs=[...new Set(p.sources)].map((n,i)=>'<li>'+awardReference(n,p.awardLinks?.[i],i)+'</li>').join('');
   el('mp-bio').innerHTML=`<div class="mp-bio-head"><div class="mp-identity" data-portrait="${esc(p.id)}">${portrait(p,true)}<div><h2 id="mp-name">${esc(p.name)}</h2>${affiliation}</div></div>${contact?'<div class="mp-contact">'+contact+'</div>':''}</div>
    <div class="fr-columns"><div>${positions?'<section><h3>'+(jobs.some(h=>h[0]||h[2])?'Career history':'Professional affiliations')+'</h3>'+positions+'</section>':''}
    ${!positions?summary:''}${p.work?'<section class="fr-note"><p>'+esc(p.work)+'</p></section>':''}</div>
