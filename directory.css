@@ -944,3 +944,14 @@ body:has(.fr-page,.fr-profile) .foot>span{display:none}
  main:not(.compact-cards) .mp-card .fr-years small{margin-bottom:.13rem}
  main:not(.compact-cards) #fr-list .fr-years small{min-height:2.8em;text-wrap:balance}
 }
+
+/* Keep the personal website link beside the visit counter on every directory page. */
+.foot .nk-link{order:1;display:grid;place-items:center;width:44px;height:44px;margin-inline-start:auto;border-radius:10px}
+.foot .nk-link img{border-radius:6px}
+.foot .nk-link:hover img{box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--brass)}
+.foot .nk-link:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.foot [data-visitor-count]{width:auto;max-width:calc(100% - 3.5rem);margin-top:0}
+@media(max-width:640px){
+ .foot{flex-direction:row;align-items:center}
+ .foot>span{width:100%}
+}
