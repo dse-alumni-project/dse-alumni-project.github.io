@@ -844,3 +844,80 @@ body:has(.fr-page,.fr-profile) .foot>span{display:none}
 }
 .card:focus-within{border-color:#8ca4bd}
 .card .name:hover h3,.card .name:focus-visible h3{color:var(--gold);text-decoration:underline;text-underline-offset:.18em;text-decoration-thickness:1px}
+
+/* The compact view keeps the full card text and links. */
+.fr-count .view-picker,.view-picker #Compact{display:none}
+.view-picker #Grid{border-radius:5px 0 0 5px}
+@media screen and (min-width:1200px){
+ .fr-count .view-picker{display:flex;font:1rem/1.35 var(--sans)}
+ .view-picker #Compact{display:block}
+ .view-picker #Grid:not(:last-child){border-radius:0}
+ .view-picker #Grid:last-child{border-radius:0 5px 5px 0}
+ .fr-count .view-picker button{padding-block:7px;font-size:.87rem}
+ .fr-count span+span{margin-inline-start:auto;margin-inline-end:1rem}
+ .compact-cards{--card-gap:clamp(7px,.58vw,13px);--detail:clamp(.81rem,.95vw,.94rem);--label:clamp(.64rem,.76vw,.72rem)}
+ .compact-cards :is(.frame.fr-page,.frame.directory,.frame.memorial){max-width:1920px;padding-inline:clamp(20px,2.1vw,44px)}
+ .compact-cards :is(.cards.Grid,#fr-list,.mp .fr-grid){
+   display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:var(--card-gap);align-items:stretch
+ }
+ /* Keep the chronological order continuous, even across short decades. */
+ .compact-cards #fr-list .fr-grid{display:contents}
+ .compact-cards #fr-list>h2{display:none}
+ .compact-cards #fr-list>:is(.fr-count,.fr-empty){grid-column:1/-1}
+ .compact-cards :is(.cards.Grid .card,.fr-row){
+   display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:.55rem;
+   padding:clamp(7px,.52vw,12px);background:white;grid-row:auto;overflow-wrap:anywhere;
+   line-height:1.33;font-size:var(--detail);border-radius:8px
+ }
+ .compact-cards :is(.cards.Grid .card .name,.fr-row .fr-heading){
+   display:flex;flex-direction:column;align-items:center;gap:.52rem;
+   min-height:calc(clamp(40px,3.25vw,56px) + 6.9rem);padding:.28rem 0 .5rem;border-bottom:1px solid #dfe6ed;text-align:center
+ }
+ .compact-cards :is(.cards.Grid .card .face,.fr-row .face){
+   width:clamp(40px,3.25vw,56px);height:clamp(40px,3.25vw,56px);font-size:1rem;
+   box-shadow:0 0 0 2px white,0 0 0 3px #dbe3eb
+ }
+ .compact-cards :is(.Grid .name>div,.fr-row .fr-who){display:block;width:100%}
+ .compact-cards :is(.cards.Grid .card .name h3,.fr-row .fr-who h3){
+   font:700 clamp(.91rem,1.08vw,1.08rem)/1.17 var(--serif);
+   color:var(--navy);letter-spacing:-.022em;text-wrap:balance;margin:0
+ }
+ .compact-cards .fr-row .fr-arrow{display:none}
+ .compact-cards :is(.Grid .name h3,.fr-who h3){min-height:2.34em;display:grid;align-items:center}
+ .compact-cards .card .meta .meta-break{display:block;font-size:0;line-height:0}
+ .compact-cards .Grid .card .name .meta,.compact-cards .fr-row .fr-heading p{text-wrap:balance}
+ .compact-cards :is(.workplace,.titletext,.fr-degree strong,.organisation){hyphens:auto}
+ .compact-cards .cardbottom :is(.work-email,.contact-site,.card-institution){text-wrap:balance}
+ .compact-cards .cardbottom a.work-email{font-variant-ligatures:none}
+ .compact-cards .Grid .card .advisor>span:first-child{display:block;margin-bottom:.05rem}
+ .compact-cards :is(.Grid .card .name .meta,.fr-who p,.card .workplace,.fr-row .workplace){
+   font:400 clamp(.76rem,.9vw,.86rem)/1.27 var(--sans);margin-top:.28rem;color:#425b73;text-wrap:pretty
+ }
+ .compact-cards :is(.Grid .card .kicker,.fr-row .fr-degree>span,.fr-row .fr-years small,.footer-affiliation .footer-label){
+   font:700 var(--label)/1.25 var(--sans);letter-spacing:.035em;text-wrap:balance;margin-bottom:.18rem
+ }
+ .compact-cards .Grid .card .appointment{border:0;padding:0}
+ .compact-cards :is(.Grid .card .appointment .role,.fr-row .fr-organisation .role,.fr-row .fr-degree){
+   font:400 var(--detail)/1.3 var(--sans);margin:0;text-wrap:pretty
+ }
+ .compact-cards :is(.Grid .card .appointment .organisation,.fr-row .fr-organisation .organisation,.fr-row .fr-degree strong:not(.role),.Grid .card .titletext){
+   font:700 var(--detail)/1.27 var(--serif);letter-spacing:-.015em;margin-top:.22rem;text-wrap:pretty
+ }
+ .compact-cards .Grid .card .advisor{font-size:var(--detail);line-height:1.28;margin-top:.35rem}
+ .compact-cards .Grid .card .dissertation,.compact-cards .Grid .card .appointment+.dissertation{padding-top:.58rem}
+ .compact-cards .fr-row .fr-years{display:grid;gap:.45rem;padding-top:.5rem;margin-top:0}
+ .compact-cards .fr-row .fr-years>div+div{border:0;padding-left:0}
+ .compact-cards .fr-row .fr-years span{font:600 var(--detail)/1.28 var(--sans)}
+ .compact-cards .fr-row .fr-years small{margin-bottom:.05rem}
+ .compact-cards :is(.Grid .card,.fr-row) .cardbottom,
+ .compact-cards .Grid .card .cardbottom:has(.footer-affiliation){
+   display:flex;flex-direction:column;align-items:stretch;gap:.46rem;
+   padding-top:.6rem;margin-top:auto;line-height:1.28;width:100%;font-size:var(--detail)
+ }
+ .compact-cards .fr-row .fr-years+.cardbottom{margin-top:auto}
+ .compact-cards .Grid .card .cardbottom .footer-affiliation{display:block;order:-1}
+ .compact-cards .Grid .card .footer-label{margin:0 0 .15rem}
+ .compact-cards .cardbottom :is(.work-contact,.contact-site,.work-email,.contact-label){flex:auto;font-size:clamp(.75rem,.86vw,.86rem);line-height:1.3}
+ .compact-cards .Grid .card .cardbottom b{margin:0;align-self:start;font-size:var(--detail)}
+ .compact-cards .cardbottom :is(.work-email,.card-institution){overflow-wrap:anywhere}
+}

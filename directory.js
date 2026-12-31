@@ -165,7 +165,7 @@ const portrait=(d,large=false)=>{
 const magnify='<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="6.8"/><path d="M15 15l6 6"/></svg>';
 const sliders='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 7h5m5 0h10M2 17h10m5 0h5"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>';
 const institutionLink=(label,url)=>url?external(url,label+' ↗','orglink'):esc(label);
-const workEmail=(email,office=false)=>email?'<span class="work-contact">'+(office?'<span class="contact-label">Office email</span> ':'')+'<a class="work-email" href="mailto:'+esc(email)+'">'+esc(email)+'</a></span>':'';
+const workEmail=(email,office=false)=>email?'<span class="work-contact">'+(office?'<span class="contact-label">Office email</span> ':'')+'<a class="work-email" href="mailto:'+esc(email)+'">'+esc(email).replace('@','<wbr>@')+'</a></span>':'';
 function shortInstitution(p,org,directory){
  const outside=p.academicSite||p.staffPage||p.professionalPage;
  const label=p.academicSite?'Academic website':p.staffPage?(p.staffPage.includes('#:~:text=')?'Institutional directory':'Institutional profile'):p.professionalPage?(/linkedin\.com\//.test(outside)?'LinkedIn profile':'Professional profile'):'DSE directory profile';
@@ -231,7 +231,7 @@ function card(d,context='',showBatch=true,display='Grid',country=''){
  const connection=context?'<div class="connection">'+esc(context)+'</div>':'';
 
  const yearLabel=d.batch?(showBatch?'Batch '+d.batch.year:''):date(d);
- const label=[yearLabel,esc(d.area)].filter(Boolean).join(' · ');
+ const label=[yearLabel,esc(d.area)].filter(Boolean).join('<i class="meta-break"> · </i>');
  return '<article class="card"><a class="name" href="'+path(d)+'">'+portrait(d)+'<div><h3>'+esc(graduateName(d))+'</h3>'+(label?'<div class="meta">'+label+'</div>':'')+connection+'</div></a>'+
  appointment+
  (d.thesis?'<div class="dissertation"><div class="kicker">Doctoral thesis</div><strong class="titletext">'+esc(d.thesis)+'</strong>'+advisorLine(d)+'</div>':advisorLine(d))+
@@ -644,6 +644,32 @@ function careerRow(d){
   '<div class="employer">'+current+cardLinks(d,employer(d),path(d))+'</div><span class="plus" aria-hidden="true"></span></summary>'+
   '<div class="inside">'+timeline(d)+'<a class="full" href="'+path(d)+'">View full profile </a>'+sources(d)+'</div></details>'
 }
+// A shared display preference changes only the spacing of the published cards.
+const wideGrid = matchMedia('screen and (min-width: 1200px)');
+let preferCompact = true;
+function viewPicker(withList=false){
+ const items = withList ? ['Compact','Grid','List'] : ['Compact','Grid'];
+ return '<div class="tabs view-picker" role="group" aria-label="Profile layout">'+
+  items.map(name=>'<button type="button" id="'+name+'">'+name+'</button>').join('')+'</div>';
+}
+function showLayout(){
+ const picker = document.querySelector('.view-picker');
+ const list = picker && $('List') && directoryState.display === 'List';
+ const dense = Boolean(picker && !list && wideGrid.matches && preferCompact);
+ $('main').classList.toggle('compact-cards',dense);
+ if (!picker) return;
+ const chosen = list ? 'List' : dense ? 'Compact' : 'Grid';
+ for (const option of picker.querySelectorAll('button')) {
+  option.setAttribute('aria-pressed',String(option.id===chosen));
+ }
+}
+wideGrid.addEventListener('change',showLayout);
+document.addEventListener('click',event=>{
+ const option = event.target.closest('.fr-page .view-picker button');
+ if(!option)return;
+ preferCompact = option.id==='Compact';
+ showLayout();
+});
 function listing(y,work=false,memorial=false){
  const s=work?careerState:directoryState;
  const showBatches=y===2020&&!memorial;
@@ -656,7 +682,7 @@ function listing(y,work=false,memorial=false){
  search(s,work?'Name, role or institution':'Name, thesis or institution',true,!memorial)+
  '<div id="filters" '+(s.extra?'':'hidden')+'>'+facet('advisor','DSE thesis advisor')+facet('sector','Sector')+facet('kind','Profile features')+'<button class="text" id="reset">Clear filters</button></div>'+
  '<div class="decadelinks" id="periodLinks">'+periodLinks(y,s,work,memorial)+'</div>'+(showBatches?batchControl(s):'')+'<div id="scope" class="filter-scope"></div>'+
- '<div id="controls"><div id="total" role="status"></div><div class="tools">'+facet('field','Broad field of economics')+picker('order','Sort alumni',work?[['az','Name A–Z'],['recent','Newest first'],['old','Earliest first']]:[['featured','Sort by'],['portraits','Portraits first'],['az','Name A–Z'],['recent','Newest first'],['old','Earliest first']],s)+ (work?'':'<div class="tabs"><button id="Grid">Grid</button><button id="List">List</button></div>')+'</div></div><div id="results"></div></div>';
+ '<div id="controls"><div id="total" role="status"></div><div class="tools">'+facet('field','Broad field of economics')+picker('order','Sort alumni',work?[['az','Name A–Z'],['recent','Newest first'],['old','Earliest first']]:[['featured','Sort by'],['portraits','Portraits first'],['az','Name A–Z'],['recent','Newest first'],['old','Earliest first']],s)+ (work?'':viewPicker(true))+'</div></div><div id="results"></div></div>';
  const draw=()=>{
   const ds=group.filter(makePredicate(s));
   ds.sort((a,b)=>s.order==='featured'?(s.batch?b.batch.year-a.batch.year||abc(a,b):byFeature(a,b)):s.order==='az'?abc(a,b):s.order==='portraits'?Number(!!b.photo)-Number(!!a.photo)||abc(a,b):s.order==='recent'?(listingYear(b)||0)-(listingYear(a)||0)||abc(a,b):(listingYear(a)||3000)-(listingYear(b)||3000)||abc(a,b));
@@ -676,7 +702,7 @@ function listing(y,work=false,memorial=false){
     lastDiscovery=target.slug;sy=window.scrollY;location.hash=path(target)
    }
   }
-  if(!work)for(const tab of ['Grid','List'])$(tab).setAttribute('aria-pressed',String(tab===s.display));
+  if(!work)showLayout();
   $('results').innerHTML=(!ds.length?(memorial?'<p class="empty-memorial">No memorial profiles match this selection. <a href="#in-memoriam" id="allMemorials">View all memorial profiles</a></p>':'<p>No graduates match this selection. Try another name or reset the filters.</p>'):work?'<div class="rows">'+part.map(careerRow).join('')+'</div>':'<div class="cards '+s.display+'">'+part.map(d=>card(d,'',!s.batch||s.batch==='all',s.display)).join('')+'</div>')+pageControls(s,ds.length);
 
   if($('clear'))$('clear').onclick=reset
@@ -696,7 +722,11 @@ function listing(y,work=false,memorial=false){
   location.hash='#'+route
  };
  for(const key of ['sector','kind','field','advisor','order'])$(key).onchange=e=>{s[key]=e.target.value;s.page=0;refresh()};
- if(!work)for(const t of ['Grid','List'])$(t).onclick=()=>{s.display=t;refresh()};
+ if(!work)for(const t of ['Compact','Grid','List'])$(t).onclick=()=>{
+  if(t!=='List')preferCompact=t==='Compact';
+  s.display=t==='List'?'List':'Grid';
+  refresh()
+ };
  turn(s,refresh);draw()
 }
 function profile(d){
@@ -856,7 +886,7 @@ function facultyRows(s){
   </article>`
  };
  const body=Array.from(groups,([name,members])=>(name?'<h2>'+esc(name)+'</h2>':'')+'<div class="fr-grid">'+members.map(card).join('')+'</div>').join('');
- return `<div class="fr-count"><span role="status" aria-live="polite">${rows.length} ${rows.length===1?'faculty member':'faculty members'}${s.decade?' · '+esc(facultyDecades.find(([v])=>v===s.decade)[1]):''}</span><span>In chronological order</span></div>`+
+ return `<div class="fr-count"><span role="status" aria-live="polite">${rows.length} ${rows.length===1?'faculty member':'faculty members'}${s.decade?' · '+esc(facultyDecades.find(([v])=>v===s.decade)[1]):''}</span><span>In chronological order</span>${viewPicker()}</div>`+
  (body||'<p class="fr-empty">No matching faculty. Try another name or clear the filters.</p>')
 }
 function facultyPage(key,query){
@@ -870,6 +900,7 @@ function facultyPage(key,query){
  <div class="fr-list" id="fr-list"></div></div>`;
  function update(replace=true){
   $('fr-list').innerHTML=facultyRows(s);
+  showLayout();
   $('fr-clear').disabled=!s.decade&&!s.q&&!s.status;
   if(replace){
    const u=facultyUrl(s);history.replaceState(null,'',u);prevRoute=u.slice(1)
@@ -985,9 +1016,10 @@ options('college',students.flatMap(p=>p.colleges));
   const search=norm(q);
   const rows=students.filter(p=>(!sup||p.supervisors.includes(sup))&&
    (!col||(col==='*'?p.colleges.length:p.colleges.includes(col)))&&(!search||p.search.some(t=>t.includes(search))));
-  list.innerHTML=`<div class="fr-count"><span role="status" aria-live="polite">${rows.length} ${rows.length===1?'graduate':'graduates'}</span><span>Alphabetical order</span></div>`+
+  list.innerHTML=`<div class="fr-count"><span role="status" aria-live="polite">${rows.length} ${rows.length===1?'graduate':'graduates'}</span><span>Alphabetical order</span>${viewPicker()}</div>`+
    (rows.length?'<div class="fr-grid">'+rows.map(card).join('')+'</div>':'<p class="fr-empty">No matches. Try a surname or clear the filters.</p>');
   el('clear').disabled=!(q||sup||col);
+  showLayout();
  }
  function place(){
   if(!opener||!list.isConnected)return;
@@ -1121,6 +1153,7 @@ function render(){
  }
  else listing(y);
  jumpSearch.hidden = !$('q');
+ showLayout();
  document.title=(d?graduateName(d):section==='mphil'?'MPhil Alumni in Economics':section==='faculty'&&facultyBySlug.has(key)?facultyName(facultyBySlug.get(key)):section==='in-memoriam'?'In memoriam':y?period(y)+' alumni':menu[current])+' · DSE Alumni Project';
  const listingLink=['advisor','field'].includes(section)||(['graduates','decade'].includes(section)&&(query||prevRoute.startsWith('decade/')));
  const facultyBack=prevRoute.startsWith('faculty/')&&route===facultyReturn;
