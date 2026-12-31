@@ -481,7 +481,7 @@ body:has(#album[open]){overflow:hidden}
 .founder-quote cite{display:block;margin-top:.42rem;font:400 .93rem/1.38 var(--sans);color:#eceff4}
 .founder-quote cite a{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c8b69488}
 .founder-quote cite a:hover{color:#ffe3aa}
-.identity .memorial-source{color:inherit;text-decoration:underline;text-underline-offset:.3em;text-decoration-color:#d5bd88}
+:is(.identity,.fr-person) .memorial-source{color:inherit;text-decoration:underline;text-underline-offset:.3em;text-decoration-color:#d5bd88}
 @media(max-width:640px){.landing .founder-quote{margin-top:.89rem;padding-left:.8rem}.founder-quote cite{font-size:.88rem}}
 
 .landing .founder-quote{display:flex;align-items:center;max-width:59ch;gap:1rem}
@@ -955,3 +955,9 @@ body:has(.fr-page,.fr-profile) .foot>span{display:none}
  .foot{flex-direction:row;align-items:center}
  .foot>span{width:100%}
 }
+
+.mp-memorial{font-size:.9rem;text-decoration:underline;text-underline-offset:.2em}
+.degree-name{font:400 .9rem/1.35 var(--sans);margin:.32rem 0}
+:is(.card,.mp-card) .degree-name{font-size:.83rem;color:var(--mute)}
+.identity .degree-name{color:#ebd4a6}
+.fr-row .cardbottom>span:only-child{font:400 .9rem/1.4 var(--serif);color:var(--gold)}

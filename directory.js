@@ -159,6 +159,8 @@ const external=(url,txt,cl='')=>!publicLink(url)?esc(txt):'<a class="'+cl+'" tar
 // Keep the register names as stable sort, filter and link keys.
 const nameStyle=n=>n.replace(/\b([A-Z])(?=\s|$)/g,'$1.');
 const graduateName=d=>nameStyle(d.name);
+const recordName=p=>p.recordName?'<div class="degree-name">DU records · '+esc(p.recordName)+'</div>':'';
+const institutionPage=p=>p.linkStaff&&p.staffPage||p.home;
 const advisorName=n=>n==='V. K. R. V. Rao'?'Prof. V.K.R.V. Rao':nameStyle(n);
 const frameFor={r51:'lahiri',r67:'mundle','h1960-30':'chopra',r46:'khatiwada',d23366:'chaudhary',r85:'ramaswamy',d26009:'sagar',d22507:'vineeta',r54:'madhur',r42:'kapila'};
 function portraitUnavailable(img){
@@ -206,7 +208,7 @@ function cardLinks(p,org,directory,profile=false){
  const contact=publicContact(p);
  const school=p.current&&org?shortInstitution(p,org,directory):'';
  const affiliation=school?'<div class="footer-affiliation"><span class="footer-label">Current affiliation</span>'+school+'</div>':'';
- if(!profile&&!school&&!contact)return '';
+ if(!profile&&!school&&!contact&&!p.deceased)return '';
  return '<div class="cardbottom">'+contact+(affiliation||(p.deceased?'<span>In memoriam</span>':''))+(profile?'<b>View profile</b>':'')+'</div>'
 }
 const employer=d=>d.notable||d.last;
@@ -221,7 +223,7 @@ const advisorLine=(d,interactive=false)=>{
 };
 function affiliation(d,hero=false,other=''){
  if(!employer(d))return '';
- const institution=hero&&d.current?institutionLink(employer(d),d.home):esc(employer(d));
+ const institution=hero&&d.current?institutionLink(employer(d),institutionPage(d)):esc(employer(d));
  const when=(!d.current&&!d.deceased&&d.lastYear)?' · '+d.lastYear:'';
  const role=position(d)?'<strong class="role">'+esc(position(d))+'</strong>':'';
  const heading=d.current&&!hero?'Position and affiliation':affiliationLabel(d);
@@ -250,7 +252,7 @@ function card(d,context='',showBatch=true,display='Grid',country=''){
 
  const yearLabel=d.batch?(showBatch?'Batch '+d.batch.year:''):date(d);
  const label=[yearLabel,esc(d.area)].filter(Boolean).join('<i class="meta-break"> · </i>');
- return '<article class="card"><a class="name" href="'+path(d)+'">'+portrait(d)+'<div><h3>'+esc(graduateName(d))+'</h3>'+(label?'<div class="meta">'+label+'</div>':'')+connection+'</div></a>'+
+ return '<article class="card"><a class="name" href="'+path(d)+'">'+portrait(d)+'<div><h3>'+esc(graduateName(d))+'</h3>'+recordName(d)+(label?'<div class="meta">'+label+'</div>':'')+connection+'</div></a>'+
  appointment+
  (d.thesis?'<div class="dissertation"><div class="kicker">Doctoral thesis</div><strong class="titletext">'+esc(d.thesis)+'</strong>'+advisorLine(d)+'</div>':advisorLine(d))+
  (!d.thesis&&!appointment?'<div class="degreeonly">PhD in Economics<br>Delhi School of Economics</div>':'')+
@@ -455,6 +457,7 @@ const advisorList=allAdvisors.filter(n=>dseFaculty.has(n)).sort((a,b)=>a.localeC
 const advisorKeys=new Map(allAdvisors.map(n=>[nameKey(n),n]));
 // The records use several spellings for the same Economics faculty members.
 for(const [name,variants] of [
+ ['Aditya Bhattacharjea',['Aditya Bhattacharya','Aditya Bhattacharjee']],
  ['Badal Mukherji',['Badal Mukhopadhyay','B. Mukhopadhyaya']],
  ['M. D. Chaudhuri',['Mrinal Datta Chaudhuri','Mrinal K. Datta Chaudhuri','M. K. D. Choudhuri']],
  ['Jagdish Bhagwati',['J. Bhagwati']],
@@ -774,11 +777,13 @@ function profile(d){
  const journey=d.international?.story?'<section class="journey"><h2>Academic background</h2><p>'+esc(d.international.story)+'</p></section>':'';
  const elsewhere=countryList(d);
  const batchText=d.batch?batchDetail(d.batch):'';
- const facts=[['Path to Delhi',d.international?.kind==='path'?'<a class="country-link" href="#international">'+esc(d.international.label)+'</a>':''],['Work locations',elsewhere.map(c=>'<a class="country-link" href="'+destination(c)+'">'+esc(c)+'</a>').join(' · ')],['Field',d.area?'<a class="fieldlink" href="#field/'+encodeURIComponent(d.area)+'">'+esc(d.area)+'</a>':''],['Batch',d.batch?.ref?external(d.sources[d.batch.ref-1][1],batchText):esc(batchText)],[d.yearType==='Award'?'Year of award':'PhD year',d.year!==d.batch?.year?d.year:''],['Thesis submitted',esc(d.submission)],['Doctoral institution','Delhi School of Economics, University of Delhi'],['First appointment after the PhD',join([d.firstRole,d.first,d.firstYear])],['Postdoctoral fellowship',join([d.immediate,d.immediateRole,d.immediateYear])],['Sector',d.deceased?'':esc(d.sector)]];
+ const prize=d.iera&&d.sources[d.iera.ref-1];
+ const award=prize?external(prize[1],'India Exim Bank · '+d.iera.label+', '+d.iera.year):'';
+ const facts=[['Path to Delhi',d.international?.kind==='path'?'<a class="country-link" href="#international">'+esc(d.international.label)+'</a>':''],['Work locations',elsewhere.map(c=>'<a class="country-link" href="'+destination(c)+'">'+esc(c)+'</a>').join(' · ')],['Field',d.area?'<a class="fieldlink" href="#field/'+encodeURIComponent(d.area)+'">'+esc(d.area)+'</a>':''],['Batch',d.batch?.ref?external(d.sources[d.batch.ref-1][1],batchText):esc(batchText)],[d.yearType==='Award'?'Year of award':'PhD year',d.year!==d.batch?.year?d.year:''],['Thesis submitted',esc(d.submission)],['Thesis award',award],['Doctoral institution','Delhi School of Economics, University of Delhi'],['First appointment after the PhD',join([d.firstRole,d.first,d.firstYear])],['Postdoctoral fellowship',join([d.immediate,d.immediateRole,d.immediateYear])],['Sector',d.deceased?'':esc(d.sector)]];
  const pic=d.photoPage?'<a class="photolink" href="'+esc(publicLink(d.photoPage))+'" title="Portrait source" aria-label="Portrait source" target="_blank" rel="noopener noreferrer">'+portrait(d,true)+'</a>':portrait(d,true);
  const more=d.decade?cohort(d.decade).filter(a=>a!==d).sort((a,b)=>Number(!!b.photo)-Number(!!a.photo)||abc(a,b)).slice(0,3):[];
  $('main').innerHTML='<div class="frame content bio"><div class="crumb"><a href="#'+esc(sourceRoute)+'" id="return">'+(sourceRoute==='graduates'&&!directoryState.q&&!directoryState.field&&!directoryState.sector&&!directoryState.kind&&!directoryState.advisor?'All graduates':sourceRoute.startsWith('in-memoriam')?'In memoriam':sourceRoute==='international'?'International alumni':'Back to results')+'</a><div>'+(prev?'<a href="'+path(prev)+'">Previous</a>':'')+(next?'<a href="'+path(next)+'">Next</a>':'')+'</div></div>'+
- '<div class="identity">'+pic+'<div><div class="overline">'+(d.deceased?'PhD in Economics · '+external(d.memorial,'In memoriam','memorial-source'):join(['PhD in Economics',d.retired?'Retired':'']))+'</div><h1>'+esc(graduateName(d))+'</h1>'+affiliation(d,true)+(links?'<div class="links">'+links+'</div>':'')+'</div></div>'+
+ '<div class="identity">'+pic+'<div><div class="overline">'+(d.deceased?'PhD in Economics · '+external(d.memorial,'In memoriam','memorial-source'):join(['PhD in Economics',d.retired?'Retired':'']))+'</div><h1>'+esc(graduateName(d))+'</h1>'+recordName(d)+affiliation(d,true)+(links?'<div class="links">'+links+'</div>':'')+'</div></div>'+
  '<div class="profilegrid"><div class="story">'+thesis+journey+(d.career.length?'<section><h2>Career history</h2>'+timeline(d)+'</section>':'')+'</div><aside><h2>Academic profile</h2><dl>'+facts.filter(f=>f[1]).map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>'+(d.decade?'<a class="full" href="#decade/'+d.decade+'">Browse '+period(d.decade)+' alumni </a>':'')+'</aside></div>'+
  sources(d)+(more.length?'<section class="related"><h2>'+(d.decade===2020?'More recent alumni':'More alumni from the '+period(d.decade))+'</h2><div class="tiles">'+more.map(a=>'<a href="'+path(a)+'">'+portrait(a)+'<span>'+esc(graduateName(a))+'</span></a>').join('')+'</div></section>':'')+'</div>';
 }
@@ -837,11 +842,11 @@ function international(country=''){
 const facultyBySlug=new Map(register.people.map(r=>[r.slug,r]));
 let facultyReturn='',facultyScroll=0;
 const facultyName=r=>advisorName(r.name);
-const serviceOptions=[['','All faculty'],['current','Currently serving']];
+const serviceOptions=[['','All faculty'],['current','Currently serving'],['in-memoriam','In memoriam']];
 const facultyDecades=[['','All decades'],...decades.map(y=>[String(y),y===1950?'1949 and the 1950s':y+'s'])];
 const facultyState=query=>{
  const p=new URLSearchParams(query||'');
- return {status:p.get('status')==='current'?'current':'',q:p.get('q')||'',decade:facultyDecades.find(a=>a[0]===p.get('decade'))?.[0]||''}
+ return {status:serviceOptions.find(([v])=>v===p.get('status'))?.[0]||'',q:p.get('q')||'',decade:facultyDecades.find(a=>a[0]===p.get('decade'))?.[0]||''}
 };
 const facultyUrl=(s,r)=>{
  const p=new URLSearchParams();
@@ -851,6 +856,7 @@ const facultyUrl=(s,r)=>{
 const inFacultyDecade=(p,y)=>!y||(p.start!=null&&p.start<Number(y)+10&&(p.end??Infinity)>=(Number(y)===1950?1949:Number(y)));
 function facultyMatches(r,s){
  if(s.status==='current'&&!r.serving)return false;
+ if(s.status==='in-memoriam'&&!r.deceased)return false;
  if(!r.periods.some(p=>inFacultyDecade(p,s.decade)))return false;
  if(!s.q.trim())return true;
  const terms=[r.name,r.alias,r.current,r.currentRole,r.workplace,r.short,r.advisor,r.rank,r.phd?.institution,r.phd?.thesis,...(r.fields||[]),...(r.phd?.guides||[]).map(g=>g[1]),facultyAlum(r)?.supervisor,r.contribution,r.story,...r.periods.map(x=>x.role),...[...r.career,...r.memberships].flatMap(x=>[x.org,x.role])].filter(Boolean);
@@ -924,7 +930,7 @@ function facultyPage(key,query){
  $('main').innerHTML=`<div class="frame fr-page">${facultyIntro()}
  <div class="fr-controls"><label>${magnify}<input id="q" aria-label="Search faculty, research areas, advisors or institutions" type="search" placeholder="Name, field, advisor or institution" value="${esc(s.q)}"></label>
  <select id="fr-decade" aria-label="Decade of service">${options(facultyDecades,s.decade)}</select>
- <select id="fr-status" aria-label="Current service">${options(serviceOptions,s.status)}</select>
+ <select id="fr-status" aria-label="Faculty status">${options(serviceOptions,s.status)}</select>
  <button type="button" id="fr-clear">Clear filters</button></div>
  <div class="fr-list" id="fr-list"></div></div>`;
  function update(replace=true){
@@ -968,6 +974,10 @@ function facultyProfile(r,s){
  const atSchool=rank&&!(r.serving&&r.current)?(r.serving?'':'DSE appointment · ')+esc(rank):'';
  const currentRole=r.serving?rank:r.currentRole;
  const appointment=r.current?'<p class="fr-current"><span class="fr-kicker">Current affiliation</span>'+(currentRole?esc(currentRole)+'<br>':'')+institution+placeLine(r)+'</p>':'';
+ const memorial=r.deceased?' · '+external(r.memorial,'In memoriam ↗','memorial-source'):'';
+ const cv=r.cv&&r.cvUntil&&r.cvUntil>=new Date().toISOString().slice(0,10)?external(r.cv,'Curriculum vitae ↗','fr-website'):'';
+ const advisees=r.showAdvisees&&dseFaculty.has(r.advisor)?data.filter(d=>advisors(d).includes(r.advisor)):[];
+ const supervision=advisees.length?'<section><h2>Doctoral supervision</h2><a class="record-link" href="#advisor/'+encodeURIComponent(r.advisor)+'">View '+advisees.length+' doctoral alumni →</a></section>':'';
  const website=r.website?`<a class="fr-website" href="${esc(publicLink(r.website))}" target="_blank" rel="noopener noreferrer">${r.archivedWebsite?'Archived personal website':'Personal website'} <span aria-hidden="true">↗</span></a>`:'';
  const training=r.phd?`<div class="fr-training"><div class="fr-kicker">Doctoral training</div><h2>${facultyDegree(r)}</h2>${label?'<p class="fr-batch">'+esc(label)+'</p>':''}
  ${thesis||guides?'<div class="fr-thesis">'+(thesis?'<strong>'+esc(thesis)+'</strong>':'')+guides+'</div>':''}
@@ -983,9 +993,9 @@ function facultyProfile(r,s){
  const affiliations=r.memberships.length?'<section><h2>Professional affiliation</h2>'+posts(r.memberships)+'</section>':'';
  $('main').innerHTML=`<div class="frame content fr-profile"><div class="crumb"><a href="${esc(facultyUrl(s))}">← Faculty chronology</a>
  <div>${i>=0?navigate(group[i-1],'Previous')+navigate(group[i+1],'Next'):''}</div></div>
- <div class="fr-person">${facultyPortrait(r,alum,true)}<div><div class="fr-kicker">Regular faculty · Department of Economics</div><h1>${esc(facultyName(r))}</h1>
- ${atSchool?'<p>'+atSchool+'</p>':''}${appointment}<div class="fr-contacts">${workEmail(r.email,r.office)}${r.professional?external(r.professional,'Professional profile ↗','fr-website'):''}${website}</div></div>${facultyService(r)}</div>
- <div class="fr-columns"><div><section><h2>Regular service at DSE</h2>${posts(service)}</section>${account}${career}${affiliations}${records}</div>
+ <div class="fr-person">${facultyPortrait(r,alum,true)}<div><div class="fr-kicker">Regular faculty · Department of Economics${memorial}</div><h1>${esc(facultyName(r))}</h1>
+ ${atSchool?'<p>'+atSchool+'</p>':''}${appointment}<div class="fr-contacts">${workEmail(r.email,r.office)}${r.professional?external(r.professional,'Professional profile ↗','fr-website'):''}${website}${cv}</div></div>${facultyService(r)}</div>
+ <div class="fr-columns"><div><section><h2>Regular service at DSE</h2>${posts(service)}</section>${account}${career}${affiliations}${supervision}${records}</div>
  ${areas||training||note||ceremony?'<aside>'+areas+training+note+ceremony+'</aside>':''}</div></div>`
 }
 
@@ -993,7 +1003,9 @@ function facultyProfile(r,s){
 function awardReference(label,url,i){
  return ((i===0&&departmentPDF(url))||(i===1&&universityPDF(url)))?external(url,label+' ↗'):esc(label);
 }
+const mphilMemorial=p=>p.deceased?'<p>'+external(p.memorial,'In memoriam ↗','record-link')+'</p>':'';
 function mphilPage(query=''){
+ const memorial=new URLSearchParams(query).get('status')==='in-memoriam'&&!new URLSearchParams(query).get('alum');
  const students=mphilRecords;
  const el=$;
  const norm=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -1039,7 +1051,7 @@ options('college',students.flatMap(p=>p.colleges));
   const part=(label,v)=>v?`<div><small>${esc(label)}</small><span>${esc(v)}</span></div>`:'';
   const fields=part(p.id==='shreya-goel'?'MPhil':p.type,date(p))+part(p.supervisors.length>1?'Supervisors':'Supervisor',names(p.supervisors));
   return `<article class="fr-row mp-card" data-profile="${esc(p.id)}">
-   <div class="fr-heading">${portrait(p)}<div class="fr-who"><h3><button type="button" class="mp-toggle" aria-controls="mp-profile" aria-expanded="false">${esc(p.name)}</button></h3>${p.area?'<p>'+esc(p.area)+'</p>':''}</div><span class="fr-arrow" aria-hidden="true">+</span></div>
+   <div class="fr-heading">${portrait(p)}<div class="fr-who"><h3><button type="button" class="mp-toggle" aria-controls="mp-profile" aria-expanded="false">${esc(p.name)}</button></h3>${recordName(p)}${p.area?'<p>'+esc(p.area)+'</p>':''}</div><span class="fr-arrow" aria-hidden="true">+</span></div>
    ${p.current?'<p class="fr-degree fr-organisation mp-current"><span>Position and affiliation</span>'+(p.role?'<strong class="role">'+esc(p.role)+'</strong>':'')+'<b class="organisation">'+esc(p.current)+'</b>'+placeLine(p)+'</p>':''}
    ${!p.current&&p.org?'<p class="fr-degree"><span>Career</span>'+esc(p.org)+'</p>':''}
    ${p.doctorate?'<p class="fr-degree mp-phd"><span>PhD</span>'+esc(p.doctorate)+'</p>':''}
@@ -1051,11 +1063,11 @@ options('college',students.flatMap(p=>p.colleges));
   dismiss(false);
   const [q,sup,col]=controls.map(c=>c.value.trim());
   const search=norm(q);
-  const rows=students.filter(p=>(!sup||p.supervisors.includes(sup))&&
+  const rows=students.filter(p=>(!memorial||p.deceased)&&(!sup||p.supervisors.includes(sup))&&
    (!col||(col==='*'?p.colleges.length:p.colleges.includes(col)))&&(!search||p.search.some(t=>t.includes(search))));
-  list.innerHTML=`<div class="fr-count"><span role="status" aria-live="polite">${rows.length} ${rows.length===1?'graduate':'graduates'}</span><span>Alphabetical order</span>${viewPicker()}</div>`+
+  list.innerHTML=`<div class="fr-count"><span role="status" aria-live="polite">${rows.length} ${rows.length===1?'graduate':'graduates'}</span><a class="mp-memorial" href="${memorial?'#mphil':'#mphil?status=in-memoriam'}">${memorial?'All MPhil alumni':'In memoriam'}</a>${viewPicker()}</div>`+
    (rows.length?'<div class="fr-grid">'+rows.map(card).join('')+'</div>':'<p class="fr-empty">No matches. Try a surname or clear the filters.</p>');
-  el('clear').disabled=!(q||sup||col);
+  el('clear').disabled=!(q||sup||col||memorial);
   showLayout();
  }
  function place(){
@@ -1084,12 +1096,12 @@ options('college',students.flatMap(p=>p.colleges));
   const academic=(label,body)=>body?`<section class="fr-training"><div class="fr-kicker">${label}</div>${body}</section>`:'';
   const thesis=(p.title?'<p><strong>'+esc(p.title)+'</strong></p>':'')+(p.supervisors.length?'<p>'+(p.supervisors.length>1?'Supervisors':'Supervisor')+' · '+esc(names(p.supervisors))+'</p>':'');
   const contact=p.email?(p.office?'<span>Office email</span> ':'')+'<a href="mailto:'+esc(p.email)+'">'+esc(p.email)+'</a>':p.contact?'<a href="'+esc(publicLink(p.contact))+'" target="_blank" rel="noopener noreferrer">Professional profile ↗</a>':'';
-  const institutionUrl=p.academicSite&&p.staffPage||p.home;
+  const institutionUrl=p.academicSite&&p.staffPage||institutionPage(p);
   const institution=institutionUrl?'<a href="'+esc(publicLink(institutionUrl))+'" target="_blank" rel="noopener noreferrer">'+esc(p.current)+' ↗</a>':esc(p.current);
   const affiliation=p.current?'<p class="mp-appointment"><span class="fr-kicker">Current affiliation</span>'+(p.role?esc(p.role)+'<br>':'')+institution+placeLine(p)+'</p>':'';
   const summary=academic('PhD',p.doctorate?'<p>'+esc(p.doctorate)+'</p>':'')+academic(p.title?'MPhil dissertation':'MPhil supervision',thesis)+academic('Research area',p.area?'<p>'+esc(p.area)+'</p>':'');
   const refs=[...new Set(p.sources)].map((n,i)=>'<li>'+awardReference(n,p.awardLinks?.[i],i)+'</li>').join('');
-  el('mp-bio').innerHTML=`<div class="mp-bio-head"><div class="mp-identity" data-portrait="${esc(p.id)}">${portrait(p,true)}<div><h2 id="mp-name">${esc(p.name)}</h2>${affiliation}</div></div>${contact?'<div class="mp-contact">'+contact+'</div>':''}</div>
+  el('mp-bio').innerHTML=`<div class="mp-bio-head"><div class="mp-identity" data-portrait="${esc(p.id)}">${portrait(p,true)}<div><h2 id="mp-name">${esc(p.name)}</h2>${recordName(p)}${mphilMemorial(p)}${affiliation}</div></div>${contact?'<div class="mp-contact">'+contact+'</div>':''}</div>
    <div class="fr-columns"><div>${positions?'<section><h3>'+(jobs.some(h=>h[0]||h[2])?'Career history':'Professional affiliations')+'</h3>'+positions+'</section>':''}
    ${!positions?summary:''}${p.work?'<section class="fr-note"><p>'+esc(p.work)+'</p></section>':''}</div>
    ${positions&&summary?'<aside>'+summary+'</aside>':''}</div>
@@ -1102,7 +1114,7 @@ options('college',students.flatMap(p=>p.colleges));
   }
  }
  controls.forEach(c=>c.addEventListener(c.id==='q'?'input':'change',filter));
- el('clear').onclick=()=>{controls.forEach(c=>c.value='');filter();el('q').focus()};
+ el('clear').onclick=()=>{if(memorial){location.hash='mphil';return}controls.forEach(c=>c.value='');filter();el('q').focus()};
  close.onclick=()=>dismiss();
  list.addEventListener('keydown',e=>{if(e.key==='Escape'&&opener){e.preventDefault();dismiss()}});
  list.addEventListener('click',e=>{
