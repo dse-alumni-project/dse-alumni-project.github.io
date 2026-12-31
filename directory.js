@@ -646,7 +646,7 @@ function careerRow(d){
 }
 // A shared display preference changes only the spacing of the published cards.
 const wideGrid = matchMedia('screen and (min-width: 1200px)');
-let preferCompact = true;
+let preferCompact = false;
 function viewPicker(withList=false){
  const items = withList ? ['Compact','Grid','List'] : ['Compact','Grid'];
  return '<div class="tabs view-picker" role="group" aria-label="Profile layout">'+

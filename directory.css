@@ -921,3 +921,29 @@ body:has(.fr-page,.fr-profile) .foot>span{display:none}
  .compact-cards .Grid .card .cardbottom b{margin:0;align-self:start;font-size:var(--detail)}
  .compact-cards .cardbottom :is(.work-email,.card-institution){overflow-wrap:anywhere}
 }
+
+/* Use the same reading width for all three directories. */
+@media screen and (min-width:1200px){
+ main:not(.compact-cards) :is(.cards.Grid,.fr-grid){grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,1vw,16px)}
+ main:not(.compact-cards) .fr-row{min-width:0;overflow-wrap:anywhere;gap:.9rem;padding:clamp(13px,1.08vw,17px)}
+ main:not(.compact-cards) .fr-row .fr-heading{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.72rem .62rem}
+ main:not(.compact-cards) .fr-row .fr-who{display:contents}
+ main:not(.compact-cards) .fr-row .fr-arrow{grid-area:1/3;align-self:start;font-size:.96rem}
+ main:not(.compact-cards) .fr-row .face{width:44px;height:44px;font-size:1rem;box-shadow:0 0 0 3px #fff,0 0 0 4px #d6e0ea}
+ main:not(.compact-cards) .fr-row h3{font:normal clamp(1.1rem,1.4vw,1.26rem)/1.18 var(--serif);letter-spacing:-.022em;text-wrap:pretty}
+ main:not(.compact-cards) .fr-row .fr-who p{grid-column:1/-1;font-size:.9rem;margin:0;line-height:1.32}
+ main:not(.compact-cards) .fr-row .fr-degree{font-size:.98rem;line-height:1.35}
+ main:not(.compact-cards) .fr-row .fr-organisation .role{font:400 .95rem/1.32 var(--sans)}
+ main:not(.compact-cards) .fr-row .fr-degree :is(.organisation,strong:not(.role)){font:700 1rem/1.3 var(--serif);letter-spacing:-.018em}
+ main:not(.compact-cards) .fr-row .fr-years{padding-top:.7rem}
+ main:not(.compact-cards) .fr-row .fr-years>div+div{padding-left:.68rem}
+ main:not(.compact-cards) .fr-row .fr-years small{letter-spacing:.055em}
+ main:not(.compact-cards) .fr-row .fr-years span{font-size:1rem}
+ main:not(.compact-cards) .fr-row .cardbottom{font-size:.9rem;padding-top:.65rem}
+ main:not(.compact-cards) .fr-row .cardbottom .work-contact{flex-basis:100%}
+ main:not(.compact-cards) .fr-row:not(:has(.fr-years)) .cardbottom{margin-top:auto}
+ main:not(.compact-cards) .mp-card .fr-years{display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem}
+ main:not(.compact-cards) .mp-card .fr-years>div+div{border:0;padding:0}
+ main:not(.compact-cards) .mp-card .fr-years small{margin-bottom:.13rem}
+ main:not(.compact-cards) #fr-list .fr-years small{min-height:2.8em;text-wrap:balance}
+}
