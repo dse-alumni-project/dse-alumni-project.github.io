@@ -970,3 +970,31 @@ body:has(.fr-page,.fr-profile) .foot>span{display:none}
 .mp .memorial-citation{color:#173f61;margin-top:.5rem}
 .mp .memorial-citation>span,.mp .memorial-source:hover{color:#7b4c22}
 @media print{.memorial-citation,.memorial-citation>span,.memorial-citation .memorial-source{color:#111}}
+
+/* Give the alternate name in DU records a full row below the portrait and heading. */
+:is(.card .name,.mp-card .fr-heading) .degree-name{grid-column:1/-1;text-wrap:balance}
+@media(min-width:641px){.Grid .card .name .degree-name{margin:0}}
+@media(min-width:1200px){.mp-card .fr-heading .degree-name{margin:0}}
+
+/* Size both lines together, using the width left beside the portrait. */
+.card .name>div{flex:1}
+.mp .fr-who .mp-toggle{width:100%}
+.name-lines{display:block;container-type:inline-size;--fit:17cqi}
+.name-lines.medium{--fit:14.7cqi}
+.name-lines.wide{--fit:12.8cqi}
+.name-lines.extra-wide{--fit:10cqi}
+.name-lines span{display:block;font-size:min(1em,max(.94rem,var(--fit)))}
+.fr-who .name-lines:is(.medium,.wide){font-weight:400}
+@media(min-width:641px){
+ .Grid .card .name h3:has(.extra-wide){grid-column:1/-1;text-align:center}
+ .Grid .card .name:has(.extra-wide) .face{grid-column:1/-1;justify-self:center}
+}
+@media(min-width:1200px){
+ main:not(.compact-cards) .fr-row .fr-heading:has(.wide){column-gap:6px}
+ main:not(.compact-cards) .fr-row .fr-heading:has(.wide) .face{width:40px;height:40px}
+ .compact-cards .name-lines{font-weight:400}
+ .compact-cards .cards.Grid{grid-template-columns:repeat(10,minmax(auto,1fr))}
+ .compact-cards .Grid .card:has(.extra-wide){min-width:9.25rem}
+ .compact-cards .Grid .card .name:has(.wide){margin-inline:-5px}
+ .compact-cards .name-lines span{font-size:min(1em,max(.8rem,var(--fit)))}
+}

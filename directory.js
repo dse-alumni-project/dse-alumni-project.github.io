@@ -159,6 +159,21 @@ const external=(url,txt,cl='')=>!publicLink(url)?esc(txt):'<a class="'+cl+'" tar
 // Keep the register names as stable sort, filter and link keys.
 const nameStyle=n=>n.replace(/\b([A-Z])(?=\s|$)/g,'$1.');
 const graduateName=d=>nameStyle(d.name);
+// Break long card names at the space nearest the middle. Keep the full name searchable.
+function cardName(name){
+ if(name.length<15)return esc(name);
+ const middle=(name.length-1)/2;
+ let cut=0;
+ for(let i=name.indexOf(' ');i>0;i=name.indexOf(' ',i+1)){
+  if(name[i-1]==='.'&&name[i+2]==='.')continue; // Keep adjacent initials together.
+  if(Math.abs(i-middle)<Math.abs(cut-middle))cut=i;
+ }
+ if(!cut)return esc(name);
+ const first=name.slice(0,cut),last=name.slice(cut+1);
+ const width=Math.max(first.length,last.length);
+ const size=width>=18?' extra-wide':width>=14?' wide':width>=12?' medium':'';
+ return '<span class="name-lines'+size+'"><span>'+esc(first)+'</span> <span>'+esc(last)+'</span></span>';
+}
 const recordName=p=>p.recordName?'<div class="degree-name">DU records · '+esc(p.recordName)+'</div>':'';
 const institutionPage=p=>p.linkStaff&&p.staffPage||p.home;
 const advisorName=n=>n==='V. K. R. V. Rao'?'Prof. V.K.R.V. Rao':nameStyle(n);
@@ -252,7 +267,7 @@ function card(d,context='',showBatch=true,display='Grid',country=''){
 
  const yearLabel=d.batch?(showBatch?'Batch '+d.batch.year:''):date(d);
  const label=[yearLabel,esc(d.area)].filter(Boolean).join('<i class="meta-break"> · </i>');
- return '<article class="card"><a class="name" href="'+path(d)+'">'+portrait(d)+'<div><h3>'+esc(graduateName(d))+'</h3>'+recordName(d)+(label?'<div class="meta">'+label+'</div>':'')+connection+'</div></a>'+
+ return '<article class="card"><a class="name" href="'+path(d)+'">'+portrait(d)+'<div><h3>'+cardName(graduateName(d))+'</h3>'+recordName(d)+(label?'<div class="meta">'+label+'</div>':'')+connection+'</div></a>'+
  appointment+
  (d.thesis?'<div class="dissertation"><div class="kicker">Doctoral thesis</div><strong class="titletext">'+esc(d.thesis)+'</strong>'+advisorLine(d)+'</div>':advisorLine(d))+
  (!d.thesis&&!appointment?'<div class="degreeonly">PhD in Economics<br>Delhi School of Economics</div>':'')+
@@ -442,7 +457,7 @@ for(const event of ['pointerover','pointerout','focusin','focusout'])document.ad
 
 const listState=()=>({q:'',batch:'',field:'',advisor:'',sector:'',kind:'',order:'featured',page:0,extra:false,display:'Grid'});
 let directoryState=listState(),careerState={...listState(),order:'az'},instState={q:'',kind:'highlight',page:0},prevRoute='',sourceRoute='graduates',selection=[],sy=0,expanded='',pageSize=20;
-for(const d of data)d.search=plain([d.name,d.aliases,d.last,d.notable,d.notableRole,d.area,directoryYear(d),d.international?.label,d.supervisor,d.role,d.thesis,d.city,d.country,d.short,d.workplace,...d.career.flatMap(g=>[g.country,g.org,...g.roles.map(r=>r[1])])].join(' '));
+for(const d of data)d.search=plain([d.name,d.recordName,d.aliases,d.last,d.notable,d.notableRole,d.area,directoryYear(d),d.international?.label,d.supervisor,d.role,d.thesis,d.city,d.country,d.short,d.workplace,...d.career.flatMap(g=>[g.country,g.org,...g.roles.map(r=>r[1])])].join(' '));
 const discoverIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 6h2c5 0 9 12 14 12h2m-4-4 4 4-4 4M3 18h2c2 0 3-1.4 5-3.6M14 9c2-2.3 3-3 5-3h2m-4-4 4 4-4 4"/></svg>';
 let lastDiscovery='',periodTarget='';
 // Keep the same person discoverable with dotted, spaced and joined initials.
@@ -466,7 +481,7 @@ for(const [name,variants] of [
 ]){
  for(const variant of variants)if(!advisorKeys.has(nameKey(variant)))advisorKeys.set(nameKey(variant),name);
 }
-const personKeys=new Map(data.map(d=>[d,[d.name,...(d.aliases||'').split(' · ')].map(nameKey).filter(Boolean)]));
+const personKeys=new Map(data.map(d=>[d,[d.name,d.recordName||'',...(d.aliases||'').split(' · ')].map(nameKey).filter(Boolean)]));
 const features=[
  ['current','Current affiliation'],['deceased','In memoriam'],['supervisor','Named advisor'],
  ['thesis','Doctoral thesis'],['personal','Personal website or CV'],['photo','Portrait'],
@@ -813,7 +828,7 @@ function institutions(){
   for(let d of data){
    const inst=s.kind==='any'?[d.first,d.immediate,d.notable,d.last,...d.career.map(g=>g.org)]:s.kind==='highlight'?[employer(d)]:s.kind==='current'?[d.current?d.last:null]:[d[s.kind]];
    for(const name of new Set(inst.filter(Boolean).map(institutionName))){
-    if(!matches(plain([name,institutionTerms.get(name),d.name,d.aliases].join(' ')),s.q))continue;
+    if(!matches(plain([name,institutionTerms.get(name),d.name,d.recordName,d.aliases].join(' ')),s.q))continue;
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(d)
    }
@@ -920,7 +935,7 @@ function facultyRows(s){
   const title=role&&(!r.serving||!r.current)?(r.current?'DSE appointment · ':'')+role:'';
   const currentRole=r.serving?role:r.currentRole;
   return `<article class="fr-row">
-   <a class="fr-heading" href="${esc(facultyUrl(s,r))}">${facultyPortrait(r,alum)}<div class="fr-who"><h3>${esc(facultyName(r))}</h3>${title?'<p>'+esc(title)+'</p>':''}</div><span aria-hidden="true" class="fr-arrow">↗</span></a>
+   <a class="fr-heading" href="${esc(facultyUrl(s,r))}">${facultyPortrait(r,alum)}<div class="fr-who"><h3>${cardName(facultyName(r))}</h3>${title?'<p>'+esc(title)+'</p>':''}</div><span aria-hidden="true" class="fr-arrow">↗</span></a>
    ${r.current?'<p class="fr-degree fr-organisation"><span>Position and affiliation</span>'+(currentRole?'<strong class="role">'+esc(currentRole)+'</strong>':'')+'<b class="organisation">'+esc(r.current)+'</b>'+placeLine(r)+'</p>':''}
    ${r.phd?'<p class="fr-degree"><span>Doctorate</span> '+facultyDegree(r)+'</p>':''}
    ${facultyService(r)}
@@ -1043,7 +1058,7 @@ function mphilPage(query=''){
 for(const p of students){
  const orgs=[p.current,p.org,...p.history.map(j=>j[1])].filter(Boolean).map(s=>s.replace('SGTB Khalsa College','Sri Guru Tegh Bahadur Khalsa College').replace('S. P. M. College','Shyama Prasad Mukherji College').replace('Lakshmi Bai College','Lakshmibai College'));
  p.colleges=colNames.filter(c=>orgs.some(s=>norm(s).includes(norm(c))));
- p.search=[p.name,p.title,p.year,p.org,p.current,p.short,p.workplace,p.role,p.area,p.doctorate,p.work,...p.history.map(h=>h.join(' ')),...p.supervisors,...p.supervisors.map(s=>({'B. L. Pandit':'Bansilal Pandit','V. Pandit':'Vishwanath Pandit'}[s]||s)),...p.aliases,...p.colleges].filter(Boolean).map(norm);
+ p.search=[p.name,p.recordName,p.title,p.year,p.org,p.current,p.short,p.workplace,p.role,p.area,p.doctorate,p.work,...p.history.map(h=>h.join(' ')),...p.supervisors,...p.supervisors.map(s=>({'B. L. Pandit':'Bansilal Pandit','V. Pandit':'Vishwanath Pandit'}[s]||s)),...p.aliases,...p.colleges].filter(Boolean).map(norm);
 }
 function options(id,list){
  for(const s of [...new Set(list.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en-IN')))el(id).add(new Option(s,s));
@@ -1058,7 +1073,7 @@ options('college',students.flatMap(p=>p.colleges));
   const part=(label,v)=>v?`<div><small>${esc(label)}</small><span>${esc(v)}</span></div>`:'';
   const fields=part(p.id==='shreya-goel'?'MPhil':p.type,date(p))+part(p.supervisors.length>1?'Supervisors':'Supervisor',names(p.supervisors));
   return `<article class="fr-row mp-card" data-profile="${esc(p.id)}">
-   <div class="fr-heading">${portrait(p)}<div class="fr-who"><h3><button type="button" class="mp-toggle" aria-controls="mp-profile" aria-expanded="false">${esc(p.name)}</button></h3>${recordName(p)}${p.area?'<p>'+esc(p.area)+'</p>':''}</div><span class="fr-arrow" aria-hidden="true">+</span></div>
+   <div class="fr-heading">${portrait(p)}<div class="fr-who"><h3><button type="button" class="mp-toggle" aria-controls="mp-profile" aria-expanded="false">${cardName(p.name)}</button></h3>${recordName(p)}${p.area?'<p>'+esc(p.area)+'</p>':''}</div><span class="fr-arrow" aria-hidden="true">+</span></div>
    ${p.current?'<p class="fr-degree fr-organisation mp-current"><span>Position and affiliation</span>'+(p.role?'<strong class="role">'+esc(p.role)+'</strong>':'')+'<b class="organisation">'+esc(p.current)+'</b>'+placeLine(p)+'</p>':''}
    ${!p.current&&p.org?'<p class="fr-degree"><span>Career</span>'+esc(p.org)+'</p>':''}
    ${p.doctorate?'<p class="fr-degree mp-phd"><span>PhD</span>'+esc(p.doctorate)+'</p>':''}
