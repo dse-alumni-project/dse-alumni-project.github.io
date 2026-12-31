@@ -1,0 +1,265 @@
+(() => {
+  'use strict';
+  if (location.origin !== 'https://dse-alumni-project.github.io') return;
+  const alumni = true;
+  const site = 'alumni';
+  const service = 'https://naveen-dse-visitor-counts.keen-drum-1452.chatgpt.site';
+  const footer = document.querySelector(alumni ? 'footer .foot' : 'footer');
+  if (!footer || footer.querySelector('[data-visitor-count]')) return;
+
+  const counter = document.createElement('div');
+  counter.dataset.visitorCount = site;
+  const link = document.createElement('a');
+  link.href = '/visits/';
+  link.referrerPolicy = 'no-referrer';
+  link.title = 'View daily visits. Daily counts reset at midnight IST.';
+  link.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="14" r="8.25"/><path d="M9.5 2h5M12 2v3.5M18 8l2-2M12 14l3-4"/></svg>';
+  const label = document.createElement('span');
+  label.className = 'vc-values';
+  label.textContent = 'Daily visits';
+  link.append(label);
+  counter.append(link);
+  footer.append(counter);
+
+  const number = new Intl.NumberFormat('en-IN');
+  // Clockwise from the top, with the centre segment last.
+  const segments = ['M4 4H10','M11 5V9','M11 11V15','M10 16H4','M3 15V11','M3 9V5','M4 10H10'];
+  const masks = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+  function digit(value) {
+    const image = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    image.setAttribute('viewBox', '0 0 14 20');
+    image.setAttribute('aria-hidden', 'true');
+    const strokes = document.createElementNS(image.namespaceURI, 'path');
+    strokes.setAttribute('d', segments.filter((_, i) => masks[value] & (1 << i)).join(''));
+    strokes.setAttribute('stroke', 'currentColor');
+    strokes.setAttribute('stroke-width', '1.65');
+    strokes.setAttribute('stroke-linecap', 'round');
+    strokes.setAttribute('fill', 'none');
+    image.append(strokes);
+    return image;
+  }
+
+  function display(name) {
+    const part = document.createElement('span');
+    part.className = 'vc-part';
+    part.innerHTML = '<span class="vc-name"></span><span class="vc-face" aria-hidden="true"></span>';
+    const caption = part.firstElementChild;
+    const face = part.lastElementChild;
+    const text = document.createElement('span');
+    text.className = 'vc-text';
+    caption.append(name, text);
+    let previous;
+    function show(value) {
+      if (value === previous) return;
+      text.textContent = ' ' + number.format(value) + ' ';
+      const digits = String(value).padStart(3, '0');
+      const roll = previous !== undefined && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const direction = value < previous ? -1 : 1;
+      previous = value;
+      while (face.childElementCount > digits.length) face.firstElementChild.remove();
+      while (face.childElementCount < digits.length) {
+        const slot = document.createElement('span');
+        slot.className = 'vc-slot';
+        face.prepend(slot);
+      }
+      [...face.children].forEach((slot, index) => {
+        const next = digits[index];
+        slot.classList.toggle('vc-pad', index < digits.length - String(value).length);
+        if (slot.dataset.digit === next) return;
+        slot.dataset.digit = next;
+        const old = slot.lastElementChild;
+        const current = digit(next);
+        slot.replaceChildren(current);
+        if (!roll || !old || !current.animate) return;
+        slot.prepend(old);
+        const options = { duration: 340, easing: 'cubic-bezier(.2,.7,.25,1)', fill: 'forwards' };
+        old.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + (-100 * direction) + '%)' }], options)
+          .onfinish = () => old.remove();
+        current.animate([{ transform: 'translateY(' + (100 * direction) + '%)' }, { transform: 'translateY(0)' }], options);
+      });
+    }
+    return { part, show };
+  }
+  const daily = display('Visits today');
+  const cumulative = display('Total visits');
+  function excluded() {
+    try { return localStorage.getItem('nk-exclude-visits') === 'yes'; }
+    catch { return false; }
+  }
+  const dayLength = 86400000;
+  const indiaTime = () => Date.now() + 330 * 60000;
+  const currentDay = () => Math.floor(indiaTime() / dayLength);
+  const idleLimit = 30 * 60000;
+  let lastActivity = 0;
+  let lastVisitDay;
+  let recordedDay;
+  let recordedCode;
+  let queuedVisit = false;
+  let touchTimer;
+  let lastRead = 0;
+  let pending = false;
+  let inView = false;
+  let refresh;
+  let midnight;
+
+  // A read/write transaction serialises simultaneous visits in different tabs.
+  // The two websites share an origin, so each has its own record.
+  function sessionCode(day, at) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('nk-daily-visits', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('codes');
+      open.onblocked = open.onerror = () => reject(new Error('Storage unavailable'));
+      open.onsuccess = () => {
+        const db = open.result;
+        try {
+          const tx = db.transaction('codes', 'readwrite');
+          const codes = tx.objectStore('codes');
+          const lookup = codes.get(site);
+          let code;
+          lookup.onsuccess = () => {
+            const stored = lookup.result;
+            // A delayed response just before midnight cannot replace tomorrow's code.
+            if (stored?.day > day) { tx.abort(); return; }
+            if (stored?.day === day && typeof stored.code === 'string' &&
+                at - stored.lastActive < idleLimit) {
+              code = stored.code;
+            } else {
+              code = crypto.randomUUID();
+            }
+            const lastActive = code === stored?.code ? Math.max(at, stored.lastActive) : at;
+            codes.put({ day, code, lastActive }, site);
+          };
+          tx.oncomplete = () => resolve(code);
+          tx.onabort = () => reject(new Error('Storage unavailable'));
+        } catch (error) {
+          reject(error);
+        } finally {
+          db.close();
+        }
+      };
+    });
+  }
+
+  async function read(method, body) {
+    const response = await fetch(service + '/counts/' + site, {
+      method, body, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
+      keepalive: method === 'POST', signal: window.AbortSignal?.timeout?.(8000)
+    });
+    if (!response.ok) throw Object.assign(new Error(), { status: response.status });
+    const data = await response.json();
+    const { total, day, metric } = data;
+    const today = data.visitsToday ?? data.today;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error();
+    if (!Number.isSafeInteger(today) || !Number.isSafeInteger(total) || today < 0 || total < today) {
+      throw new Error();
+    }
+    return { today, total, day, metric };
+  }
+
+  // A visible footer can get more recent totals without creating a visit.
+  function scheduleRead() {
+    clearTimeout(refresh);
+    if (!inView || document.visibilityState !== 'visible' || pending) return;
+    const delay = Math.max(0, lastRead + 60000 - Date.now());
+    refresh = setTimeout(() => update(false), delay);
+  }
+
+  async function update(record) {
+    if (document.visibilityState !== 'visible') return;
+    if (excluded()) record = false;
+    if (record) lastActivity = Date.now();
+    if (pending) {
+      if (record) queuedVisit = true;
+      return;
+    }
+    pending = true;
+    const startDay = currentDay();
+    try {
+      // Let the server supply the IST date. Refreshes of the visible counter
+      // only read the totals and never extend a visit.
+      let counts = await read('GET');
+      if (record) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          let code;
+          if (counts.metric === 'daily-ip-sessions') {
+            // Blocked storage falls back to the original once-per-IP request.
+            code = await sessionCode(counts.day, lastActivity).catch(() => undefined);
+          } else if (counts.metric !== 'daily-ip') {
+            break;
+          }
+          if (excluded()) break;
+          try {
+            counts = await read('POST', code ? counts.day + ' ' + code : undefined);
+            lastVisitDay = startDay;
+            recordedDay = counts.day;
+            recordedCode = code;
+            break;
+          } catch (error) {
+            // Midnight can fall between reading the date and posting the visit.
+            if (attempt || error.status !== 409) break;
+            counts = await read('GET');
+          }
+        }
+      }
+      const { today, total } = counts;
+      link.title = 'Visits include returns after 30 minutes of inactivity. Daily counts reset at midnight IST.';
+      daily.show(today);
+      cumulative.show(total);
+      if (!label.contains(daily.part)) label.replaceChildren(daily.part, cumulative.part);
+      link.setAttribute('aria-label', 'Visits today ' + today + ', total visits ' + total + '. View daily report.');
+    } catch {
+      link.removeAttribute('aria-label');
+      label.textContent = 'Daily visits';
+    } finally {
+      lastRead = Date.now();
+      pending = false;
+      if (queuedVisit) {
+        queuedVisit = false;
+        void update(true);
+      }
+      scheduleRead();
+      clearTimeout(midnight);
+      midnight = setTimeout(() => update(false), Math.max(1000, (startDay + 1) * dayLength - indiaTime() + 1000));
+    }
+  }
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      scheduleRead();
+    }).observe(counter);
+  }
+  // Record only the time of activity, locally. Other tabs share this timestamp.
+  // A background timer, by itself, must never start or extend a visit.
+  function touch() {
+    clearTimeout(touchTimer);
+    touchTimer = undefined;
+    if (excluded() || !recordedCode || lastVisitDay !== currentDay()) return;
+    const previous = recordedCode;
+    const at = lastActivity;
+    sessionCode(recordedDay, at).then(code => {
+      if (code !== previous && lastActivity === at) void update(true);
+    }).catch(() => {});
+  }
+  function activity() {
+    if (excluded() || document.visibilityState !== 'visible') return;
+    const now = Date.now();
+    if (now - lastActivity >= idleLimit || lastVisitDay !== currentDay()) {
+      if (!pending || now - lastActivity >= idleLimit) void update(true);
+      return;
+    }
+    lastActivity = now;
+    if (recordedCode && !touchTimer) touchTimer = setTimeout(touch, 1000);
+  }
+  function onReturn() {
+    if (document.visibilityState === 'visible') void update(true);
+    else if (touchTimer) touch();
+  }
+  for (const event of ['pointerdown', 'keydown', 'scroll', 'hashchange']) {
+    window.addEventListener(event, activity, { passive: true });
+  }
+  document.addEventListener('visibilitychange', onReturn);
+  window.addEventListener('pageshow', event => { if (event.persisted) onReturn(); });
+  window.addEventListener('focus', activity);
+  update(true);
+})();

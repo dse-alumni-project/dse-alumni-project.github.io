@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://naveen-dse-visitor-counts.keen-drum-1452.chatgpt.site/daily; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,follow">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Website visits · DSE Alumni Project</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="report.css">
+  <script defer src="report.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <a class="brand" href="/">DSE Alumni Project</a>
+      <a href="/">← Back to the directory</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="line">
+      <h1>Website visits</h1>
+      <div class="update">
+        <time id="stamp"></time>
+        <button type="button" id="refresh" hidden>↻ Refresh</button>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to view the counts and save your preference.</noscript>
+    <p id="message" role="status" hidden></p>
+    <div id="report" hidden>
+      <dl>
+        <div><dt>Visits today</dt><dd id="today">—</dd></div>
+        <div><dt>Total visits</dt><dd id="total">—</dd></div>
+      </dl>
+      <section aria-labelledby="daily">
+        <div class="line filters">
+          <h2 id="daily">Daily counts</h2>
+          <div class="periods" role="group" aria-label="Reporting period">
+            <button type="button" data-period="7">7 days</button>
+            <button type="button" data-period="30">30 days</button>
+            <button type="button" data-period="all">All dates</button>
+          </div>
+        </div>
+        <div class="history" role="region" aria-label="Daily history" tabindex="0">
+          <table aria-labelledby="daily">
+            <thead><tr><th scope="col">Date · IST</th><th scope="col">Visits</th><th scope="col">Unique IPs</th></tr></thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+        <p id="start"></p>
+      </section>
+    </div>
+    <section id="settings" aria-labelledby="preference" hidden>
+      <div class="line">
+        <div>
+          <h2 id="preference">Your visits</h2>
+          <p id="state" role="status"></p>
+        </div>
+        <button id="toggle" type="button" hidden></button>
+      </div>
+      <p>Set this preference separately on each browser and device. Clearing site data removes it.</p>
+    </section>
+    <details>
+      <summary>How visits are counted</summary>
+      <p>The figures cover the DSE alumni directory across its web addresses. This report does not add a visit. Each day starts at midnight in India.</p>
+      <p>A visit starts when someone opens the directory. The same browser counts again after 30 minutes of inactivity or on a new day. Refreshing the page during a visit keeps the same count. Opening both web addresses can count as two visits.</p>
+      <p>Two browsers on the same Wi-Fi can record two visits and one unique IP address. Changing networks can add another IP address. Each daily IP count stands on its own.</p>
+      <p>Repeat visits have been included since the update on 30 December 2026. Earlier visits and visits from browsers that block storage count once per IP address per day.</p>
+    </details>
+  </main>
+</body>
+</html>
