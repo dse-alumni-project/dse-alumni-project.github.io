@@ -295,8 +295,6 @@ body:has(#album[open]){overflow:hidden}
 
 /* Keep the selected scope visible even after the filter controls are closed. */
 .filter-scope:empty{display:none}
-.project-credit{font-weight:700;color:var(--navy);text-decoration:none}
-.project-credit:hover{text-decoration:underline}
 .commands{scroll-margin-top:.85rem}
 .filter-scope{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.4rem 1rem;margin:-.25rem 0 .9rem;font:500 .96rem/1.4 var(--sans);color:#34516c}
 .filter-scope a{font-weight:600;color:#174777;text-decoration:underline;text-underline-offset:.22em}
@@ -773,7 +771,6 @@ body:has(.fr-page,.fr-profile) .foot>span{display:none}
 
 .opening{padding-block:4rem;min-height:50vh}
 .opening h1{font:clamp(2rem,5vw,3rem)/1.15 var(--serif)}
-.foot time:not(:empty)::before{content:" · ";margin:0 .3em}
 .brand small{letter-spacing:.11em}
 @media(max-width:480px){.mast .brand small{font-size:.64rem;letter-spacing:.08em}}
 
