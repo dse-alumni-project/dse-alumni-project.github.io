@@ -174,7 +174,15 @@ function cardName(name){
  const size=width>=18?' extra-wide':width>=14?' wide':width>=12?' medium':'';
  return '<span class="name-lines'+size+'"><span>'+esc(first)+'</span> <span>'+esc(last)+'</span></span>';
 }
-const recordName=p=>p.recordName?'<div class="degree-name">DU records · '+esc(p.recordName)+'</div>':'';
+// Name citations are separate controls from the link that opens the profile.
+function recordName(p){
+ const note=p.recordName?'<span>'+esc(p.recordLabel||'DU records')+' · '+esc(p.recordName)+'</span>':'';
+ const refs=Array.isArray(p.nameSources)?p.nameSources:[];
+ const links=refs.filter(pair=>Array.isArray(pair)&&typeof pair[0]==='string'&&pair[0].trim()&&publicLink(pair[1]).startsWith('https://'))
+  .map(([label,url])=>external(url,label+' ↗')).join('');
+ const sources=links?'<span class="name-evidence" role="group" aria-label="Name sources for '+esc(p.name)+'">'+links+'</span>':'';
+ return note||links?'<div class="degree-name">'+note+sources+'</div>':'';
+}
 const institutionPage=p=>p.linkStaff&&p.staffPage||p.home;
 const advisorName=n=>n==='V. K. R. V. Rao'?'Prof. V.K.R.V. Rao':nameStyle(n);
 const frameFor={r51:'lahiri',r67:'mundle','h1960-30':'chopra',r46:'khatiwada',d23366:'chaudhary',r85:'ramaswamy',d26009:'sagar',d22507:'vineeta',r54:'madhur',r42:'kapila'};
@@ -267,7 +275,7 @@ function card(d,context='',showBatch=true,display='Grid',country=''){
 
  const yearLabel=d.batch?(showBatch?'Batch '+d.batch.year:''):date(d);
  const label=[yearLabel,esc(d.area)].filter(Boolean).join('<i class="meta-break"> · </i>');
- return '<article class="card"><a class="name" href="'+path(d)+'">'+portrait(d)+'<div><h3>'+cardName(graduateName(d))+'</h3>'+recordName(d)+(label?'<div class="meta">'+label+'</div>':'')+connection+'</div></a>'+
+ return '<article class="card"><div class="name">'+portrait(d)+'<div><h3><a class="profile-link" href="'+path(d)+'">'+cardName(graduateName(d))+'</a></h3>'+recordName(d)+(label?'<div class="meta">'+label+'</div>':'')+connection+'</div></div>'+
  appointment+
  (d.thesis?'<div class="dissertation"><div class="kicker">Doctoral thesis</div><strong class="titletext">'+esc(d.thesis)+'</strong>'+advisorLine(d)+'</div>':advisorLine(d))+
  (!d.thesis&&!appointment?'<div class="degreeonly">PhD in Economics<br>Delhi School of Economics</div>':'')+
@@ -935,7 +943,7 @@ function facultyRows(s){
   const title=role&&(!r.serving||!r.current)?(r.current?'DSE appointment · ':'')+role:'';
   const currentRole=r.serving?role:r.currentRole;
   return `<article class="fr-row">
-   <a class="fr-heading" href="${esc(facultyUrl(s,r))}">${facultyPortrait(r,alum)}<div class="fr-who"><h3>${cardName(facultyName(r))}</h3>${title?'<p>'+esc(title)+'</p>':''}</div><span aria-hidden="true" class="fr-arrow">↗</span></a>
+   <div class="fr-heading">${facultyPortrait(r,alum)}<div class="fr-who"><h3><a class="profile-link" href="${esc(facultyUrl(s,r))}">${cardName(facultyName(r))}</a></h3>${recordName(r)}${title?'<p>'+esc(title)+'</p>':''}</div><span aria-hidden="true" class="fr-arrow">↗</span></div>
    ${r.current?'<p class="fr-degree fr-organisation"><span>Position and affiliation</span>'+(currentRole?'<strong class="role">'+esc(currentRole)+'</strong>':'')+'<b class="organisation">'+esc(r.current)+'</b>'+placeLine(r)+'</p>':''}
    ${r.phd?'<p class="fr-degree"><span>Doctorate</span> '+facultyDegree(r)+'</p>':''}
    ${facultyService(r)}
@@ -1015,7 +1023,7 @@ function facultyProfile(r,s){
  const affiliations=r.memberships.length?'<section><h2>Professional affiliation</h2>'+posts(r.memberships)+'</section>':'';
  $('main').innerHTML=`<div class="frame content fr-profile"><div class="crumb"><a href="${esc(facultyUrl(s))}">← Faculty chronology</a>
  <div>${i>=0?navigate(group[i-1],'Previous')+navigate(group[i+1],'Next'):''}</div></div>
- <div class="fr-person">${facultyPortrait(r,alum,true)}<div><div class="fr-kicker">Regular faculty · Department of Economics${memorial}</div><h1>${esc(facultyName(r))}</h1>
+ <div class="fr-person">${facultyPortrait(r,alum,true)}<div><div class="fr-kicker">Regular faculty · Department of Economics${memorial}</div><h1>${esc(facultyName(r))}</h1>${recordName(r)}
  ${atSchool?'<p>'+atSchool+'</p>':''}${appointment}${memorialSource(r)}<div class="fr-contacts">${workEmail(r.email,r.office)}${r.professional?external(r.professional,'Professional profile ↗','fr-website'):''}${website}${cv}</div></div>${facultyService(r)}</div>
  <div class="fr-columns"><div><section><h2>Regular service at DSE</h2>${posts(service)}</section>${account}${career}${affiliations}${supervision}${records}</div>
  ${areas||training||note||ceremony?'<aside>'+areas+training+note+ceremony+'</aside>':''}</div></div>`
@@ -1237,7 +1245,7 @@ document.addEventListener('click',e=>{
  if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
  if(a.matches('.map-skip')){e.preventDefault();a.closest('.world').querySelector('.countries').focus();return}
  if(a.matches('.skip')){e.preventDefault();$('main').focus();return}
- if(a.matches('.fr-row .fr-heading,.fr-row a[data-directory][href^="#faculty/"]')){facultyReturn=prevRoute;facultyScroll=window.scrollY}
+ if(a.matches('.fr-row .profile-link,.fr-row a[data-directory][href^="#faculty/"]')){facultyReturn=prevRoute;facultyScroll=window.scrollY}
  if(a.matches('header a'))facultyReturn='';
  if(a.hash.startsWith('#alumni/')&&!prevRoute.startsWith('alumni/')){
   sy=window.scrollY;expanded=a.closest('details[data-id]')?.dataset.id||''
